@@ -4,20 +4,19 @@ namespace App\Http\Controllers;
 
 use App\Models\Todo;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
 
 class TodoController extends Controller
 {
-    // Nouvelle méthode pour le dashboard
     public function dashboard()
     {
-        $todos = Todo::latest()->get();
+        $todos = Auth::user()->todos()->latest()->get();
         return view('todos.index', compact('todos'));
     }
 
-    // Page Mes tâches en cards
     public function index(Request $request)
     {
-        $query = Todo::query();
+        $query = Auth::user()->todos();
 
         // Filtre par statut
         if ($request->has('status')) {
@@ -52,13 +51,18 @@ class TodoController extends Controller
             'due_date' => 'nullable|date'
         ]);
 
-        Todo::create($validated);
+        Auth::user()->todos()->create($validated);
 
         return redirect()->back()->with('success', 'Tâche créée avec succès !');
     }
 
     public function update(Request $request, Todo $todo)
     {
+        // Vérifier que la tâche appartient à l'utilisateur
+        if ($todo->id !== Auth::id()) {
+            abort(403, 'Action non autorisée.');
+        }
+
         $validated = $request->validate([
             'title' => 'required|max:255',
             'description' => 'nullable',
@@ -74,6 +78,11 @@ class TodoController extends Controller
 
     public function destroy(Todo $todo)
     {
+        // Vérifier que la tâche appartient à l'utilisateur
+        if ($todo->id !== Auth::id()) {
+            abort(403, 'Action non autorisée.');
+        }
+
         $todo->delete();
 
         return redirect()->back()->with('success', 'Tâche supprimée !');
